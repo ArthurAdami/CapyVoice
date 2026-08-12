@@ -1,0 +1,2881 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CapyVoice</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self'; img-src 'self' data:;" />
+  <style>
+    /* ── RESET & TOKENS ── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #f1ede6;
+      --surface:    #ece7df;
+      --sidebar:    #e8e3db;
+      --border:     #cdc8be;
+      --border2:    #b9b4a9;
+      --text:       #0e0c09;
+      --text2:      #2c2820;
+      --muted:      #7a7268;
+      --accent:     #c27035;
+      --accent-rec: #b83020;
+      --accent-trs: #25649e;
+      --accent-cmd: #267a45;
+      --radius:     10px;
+      --font-sans:  'IBM Plex Sans', 'Segoe UI', sans-serif;
+      --font-brand: 'Caveat', cursive;
+      --font-mono:  'JetBrains Mono', 'Cascadia Code', monospace;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.5;
+      user-select: none;
+    }
+
+    /* ── DOT-GRID BACKGROUND ── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(circle, var(--border) 1px, transparent 1px);
+      background-size: 28px 28px;
+      opacity: 0.4;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+
+    /* Barra de topo da gate: drag + controles */
+    .gate-topbar {
+      height: 48px;
+      min-height: 48px;
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      -webkit-app-region: drag;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      gap: 8px;
+      position: relative;
+      z-index: 1;
+    }
+    .gate-topbar * { -webkit-app-region: no-drag; }
+    .gate-topbar-dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 5px rgba(194,112,53,0.5);
+      -webkit-app-region: drag;
+    }
+    .gate-topbar-brand {
+      font-family: var(--font-brand);
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--text);
+      -webkit-app-region: drag;
+      flex: 1;
+    }
+    .gate-topbar-btn {
+      width: 26px; height: 26px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 14px; line-height: 1;
+    }
+    .gate-topbar-btn:hover { background: rgba(194,112,53,0.1); border-color: var(--accent); color: var(--accent); }
+
+    /* Área de conteúdo centralizada */
+    .gate-body {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px 12px;
+      overflow-y: auto;
+    }
+
+    .gate-card {
+      position: relative;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px 32px;
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.08);
+    }
+
+    .gate-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .gate-brand-dot {
+      width: 13px;
+      height: 13px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 8px rgba(194,112,53,0.5);
+      flex-shrink: 0;
+    }
+
+    .gate-brand-name {
+      font-family: var(--font-brand);
+      font-size: 22px;
+      color: var(--text);
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .gate-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .gate-desc {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+      line-height: 1.6;
+    }
+
+    .gate-input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .gate-input {
+      flex: 1;
+      height: 36px;
+      padding: 0 12px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      outline: none;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .gate-input:focus {
+      border-color: var(--accent);
+    }
+
+    .gate-input::placeholder {
+      text-transform: none;
+      letter-spacing: 0;
+      color: var(--muted);
+      font-family: var(--font-sans);
+    }
+
+    .gate-btn {
+      height: 36px;
+      padding: 0 18px;
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 72px;
+    }
+
+    .gate-btn:hover { filter: brightness(1.08); }
+    .gate-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .gate-feedback {
+      font-size: 11px;
+      min-height: 16px;
+      margin-top: -6px;
+    }
+    .gate-feedback.err { color: var(--accent-rec); }
+    .gate-feedback.ok  { color: var(--accent-cmd); }
+
+    /* ── MODEL GATE (onboarding de download) ── */
+    #model-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 9998;               /* overlay de primeiro uso, acima do conteúdo */
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+    }
+    #model-gate::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image: radial-gradient(circle, var(--border) 1px, transparent 1px);
+      background-size: 28px 28px;
+      opacity: 0.4;
+      pointer-events: none;
+    }
+    #model-gate.hidden { display: none; }
+
+    .model-facts {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 4px 0 2px;
+    }
+    .model-fact {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .model-fact-check {
+      color: var(--accent-cmd);
+      flex-shrink: 0;
+      font-weight: 700;
+    }
+
+    /* Barra de progresso reutilizável (onboarding + Configurações) */
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--border);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 999px;
+      background: var(--accent);
+      transition: width 0.25s ease;
+    }
+    .progress-label {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 6px;
+      min-height: 14px;
+    }
+    .progress-label.err { color: var(--accent-rec); }
+    .progress-label.ok  { color: var(--accent-cmd); }
+
+    /* Toggle switch (Inicialização) */
+    .switch {
+      position: relative;
+      display: inline-flex;
+      flex: 0 0 auto;
+      width: 40px;
+      height: 22px;
+      cursor: pointer;
+    }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch .slider {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: var(--border);
+      transition: background 0.2s ease;
+    }
+    .switch .slider::before {
+      content: '';
+      position: absolute;
+      width: 16px; height: 16px;
+      left: 3px; top: 3px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+      transition: transform 0.2s ease;
+    }
+    .switch input:checked + .slider { background: var(--accent); }
+    .switch input:checked + .slider::before { transform: translateX(18px); }
+
+    /* Status inline (card do modelo em Configurações) */
+    .model-status-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .model-status-dot {
+      width: 9px; height: 9px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+    .model-status-dot.ok  { background: var(--accent-cmd); box-shadow: 0 0 6px rgba(76,145,90,0.4); }
+    .model-status-dot.err { background: var(--accent-rec); }
+
+    /* ── MODAL (consentimento reunião) ── */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 10000;
+      background: rgba(0,0,0,0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.hidden { display: none; }
+    .modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 26px 28px;
+      width: 100%;
+      max-width: 440px;
+      box-shadow: 0 12px 40px rgba(0,0,0,0.18);
+    }
+
+    /* ── RESIZE HANDLES ── */
+    .rh {
+      position: fixed;
+      z-index: 99999;
+      background: transparent;
+      -webkit-app-region: no-drag;
+    }
+    .rh-n  { top:0; left:4px; right:4px; height:4px; cursor:n-resize; }
+    .rh-s  { bottom:0; left:4px; right:4px; height:4px; cursor:s-resize; }
+    .rh-e  { right:0; top:4px; bottom:4px; width:4px; cursor:e-resize; }
+    .rh-w  { left:0; top:4px; bottom:4px; width:4px; cursor:w-resize; }
+    .rh-nw { top:0; left:0; width:8px; height:8px; cursor:nw-resize; }
+    .rh-ne { top:0; right:0; width:8px; height:8px; cursor:ne-resize; }
+    .rh-sw { bottom:0; left:0; width:8px; height:8px; cursor:sw-resize; }
+    .rh-se { bottom:0; right:0; width:8px; height:8px; cursor:se-resize; }
+
+    /* ── SCROLLBAR ── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--muted); }
+
+    /* ── APP SHELL ── */
+    #app {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100vh;
+    }
+
+    /* ═══════════════════════════════════════
+       HEADER
+    ═══════════════════════════════════════ */
+    .header {
+      height: 56px;
+      min-height: 56px;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      -webkit-app-region: drag;
+      position: relative;
+      z-index: 10;
+      gap: 10px;
+    }
+
+    .header * { -webkit-app-region: no-drag; }
+
+    .header-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 6px rgba(194,112,53,0.5);
+      flex-shrink: 0;
+      -webkit-app-region: drag;
+    }
+
+    .header-brand {
+      font-family: var(--font-brand);
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--text);
+      letter-spacing: -0.3px;
+      -webkit-app-region: drag;
+      flex-shrink: 0;
+    }
+
+    .header-spacer { flex: 1; -webkit-app-region: drag; }
+
+    .header-status {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 4px 10px;
+      transition: all 0.2s;
+    }
+
+    .header-status.recording {
+      color: var(--accent-rec);
+      border-color: var(--accent-rec);
+      background: rgba(184,48,32,0.06);
+    }
+
+    .header-status.recording .status-dot {
+      background: var(--accent-rec);
+      animation: pulse-rec 1s ease-in-out infinite;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--muted);
+      flex-shrink: 0;
+    }
+
+    @keyframes pulse-rec {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.85); }
+    }
+
+    .hotkey-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 7px;
+    }
+
+    .btn-minimize, .btn-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      transition: all 0.15s;
+      flex-shrink: 0;
+    }
+
+    .btn-minimize:hover {
+      background: rgba(194,112,53,0.1);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .btn-close:hover {
+      background: rgba(184,48,32,0.1);
+      border-color: var(--accent-rec);
+      color: var(--accent-rec);
+    }
+
+    /* ═══════════════════════════════════════
+       BODY ROW (sidebar + content)
+    ═══════════════════════════════════════ */
+    .body-row {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* ═══════════════════════════════════════
+       SIDEBAR
+    ═══════════════════════════════════════ */
+    .sidebar {
+      width: 176px;
+      min-width: 176px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      padding: 10px 0;
+      gap: 2px;
+      overflow-y: auto;
+    }
+
+    .nav-section-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding: 8px 16px 4px;
+    }
+
+    .nav-item {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 9px 16px;
+      cursor: pointer;
+      color: var(--text2);
+      border-radius: 0;
+      transition: background 0.12s, color 0.12s;
+      font-size: 13px;
+      font-weight: 400;
+    }
+
+    .nav-item:hover { background: rgba(0,0,0,0.04); }
+
+    .nav-item.active {
+      color: var(--accent);
+      font-weight: 500;
+      background: rgba(194,112,53,0.07);
+    }
+
+    .nav-item.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 6px;
+      bottom: 6px;
+      width: 3px;
+      background: var(--accent);
+      border-radius: 0 3px 3px 0;
+    }
+
+    .nav-icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      opacity: 0.7;
+    }
+
+    .nav-item.active .nav-icon { opacity: 1; }
+
+    .nav-badge {
+      margin-left: auto;
+      font-size: 10px;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 99px;
+      padding: 1px 6px;
+      font-weight: 600;
+    }
+
+    /* ═══════════════════════════════════════
+       CONTENT AREA
+    ═══════════════════════════════════════ */
+    .content {
+      flex: 1;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .page {
+      position: absolute;
+      inset: 0;
+      overflow-y: auto;
+      padding: 20px;
+      display: none;
+    }
+
+    .page.active { display: block; }
+
+    .page-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-title span.label-pill {
+      font-size: 11px;
+      font-weight: 500;
+      background: var(--border);
+      color: var(--muted);
+      border-radius: 99px;
+      padding: 2px 8px;
+    }
+
+    /* ── CARDS ── */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 12px;
+    }
+
+    .card-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+
+    /* ── INPUTS ── */
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    input[type="text"],
+    input[type="password"],
+    select {
+      flex: 1;
+      height: 34px;
+      padding: 0 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    input[type="text"]:focus,
+    input[type="password"]:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    input[type="password"] {
+      font-family: var(--font-mono);
+      letter-spacing: 2px;
+    }
+
+    select {
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a7268' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 10px center;
+      padding-right: 30px;
+    }
+
+    /* ── BUTTONS ── */
+    .btn {
+      height: 34px;
+      padding: 0 14px;
+      border-radius: 7px;
+      border: 1px solid transparent;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+
+    .btn-primary:hover { filter: brightness(1.1); }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--text2);
+      border-color: var(--border);
+    }
+
+    .btn-ghost:hover { background: var(--bg); border-color: var(--border2); }
+
+    .btn-danger {
+      background: transparent;
+      color: var(--accent-rec);
+      border-color: rgba(184,48,32,0.3);
+    }
+
+    .btn-danger:hover { background: rgba(184,48,32,0.07); }
+
+    .btn-icon {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      background: transparent;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all 0.12s;
+    }
+
+    .btn-icon:hover {
+      background: var(--bg);
+      color: var(--text);
+      border-color: var(--border2);
+    }
+
+    /* ── TOGGLE ── */
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .toggle-wrap:last-child { border-bottom: none; }
+
+    .toggle-info { flex: 1; }
+
+    .toggle-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .toggle-desc {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    .toggle {
+      position: relative;
+      width: 40px;
+      height: 22px;
+      flex-shrink: 0;
+    }
+
+    .toggle input { display: none; }
+
+    .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: var(--border2);
+      border-radius: 99px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    .toggle-track::after {
+      content: '';
+      position: absolute;
+      left: 3px;
+      top: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+      transition: transform 0.2s;
+    }
+
+    .toggle input:checked + .toggle-track { background: var(--accent); }
+    .toggle input:checked + .toggle-track::after { transform: translateX(18px); }
+
+    /* ── SETTING ROW ── */
+    .setting-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .setting-row:last-child { border-bottom: none; }
+
+    .setting-label {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text);
+    }
+
+    .setting-desc {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* ── THEME SELECTOR ── */
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 4px;
+    }
+
+    .theme-card {
+      border: 2px solid var(--border);
+      border-radius: 8px;
+      padding: 10px;
+      cursor: pointer;
+      text-align: center;
+      transition: all 0.15s;
+      background: var(--bg);
+    }
+
+    .theme-card:hover { border-color: var(--border2); }
+    .theme-card.active { border-color: var(--accent); background: rgba(194,112,53,0.05); }
+
+    .theme-preview {
+      height: 28px;
+      border-radius: 5px;
+      margin-bottom: 6px;
+    }
+
+    .theme-preview.light { background: linear-gradient(135deg, #f1ede6 50%, #ece7df 50%); border: 1px solid #cdc8be; }
+    .theme-preview.dark  { background: linear-gradient(135deg, #1a1714 50%, #242018 50%); border: 1px solid #3a3530; }
+    .theme-preview.auto  { background: linear-gradient(135deg, #f1ede6 0%, #f1ede6 50%, #1a1714 50%, #1a1714 100%); border: 1px solid #9a9590; }
+
+    .theme-name {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text2);
+    }
+
+    /* ═══════════════════════════════════════
+       PAGE: TRANSCRIPTIONS
+    ═══════════════════════════════════════ */
+    .date-group { margin-bottom: 18px; }
+
+    .date-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .date-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    .transcript-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      transition: border-color 0.12s;
+      cursor: default;
+    }
+
+    .transcript-item:hover { border-color: var(--border2); }
+
+    .transcript-main { flex: 1; min-width: 0; }
+
+    .transcript-text {
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.5;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 5px;
+      user-select: text;
+    }
+
+    .transcript-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .meta-time {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+    }
+
+    .meta-dur {
+      font-size: 11px;
+      color: var(--muted);
+    }
+
+    .meta-dur::before { content: '·'; margin-right: 8px; }
+
+    .model-tag {
+      font-size: 10px;
+      font-weight: 600;
+      border-radius: 4px;
+      padding: 1px 6px;
+    }
+
+    .model-tag.groq {
+      background: rgba(37,100,158,0.12);
+      color: var(--accent-trs);
+    }
+
+    .model-tag.local {
+      background: rgba(38,122,69,0.12);
+      color: var(--accent-cmd);
+    }
+
+    .transcript-actions { flex-shrink: 0; }
+
+    /* Empty state */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 200px;
+      height: 100%;
+      gap: 12px;
+      color: var(--muted);
+    }
+
+    .empty-icon {
+      font-size: 40px;
+      opacity: 0.35;
+    }
+
+    .empty-title {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--text2);
+    }
+
+    .empty-desc {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: center;
+      max-width: 240px;
+      line-height: 1.6;
+    }
+
+    /* ═══════════════════════════════════════
+       PAGE: API
+    ═══════════════════════════════════════ */
+    .api-service-info {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding: 10px;
+      background: var(--bg);
+      border-radius: 7px;
+      border: 1px solid var(--border);
+    }
+
+    .api-service-badge {
+      font-size: 10px;
+      font-weight: 700;
+      border-radius: 5px;
+      padding: 3px 7px;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    .api-service-badge.groq {
+      background: rgba(37,100,158,0.15);
+      color: var(--accent-trs);
+    }
+
+    .api-service-desc {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .api-status-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 10px;
+      font-size: 12px;
+    }
+
+    .api-status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--border2);
+    }
+
+    .api-status-dot.ok { background: var(--accent-cmd); }
+    .api-status-dot.error { background: var(--accent-rec); }
+
+    .api-status-text { color: var(--muted); }
+    .api-status-text.ok { color: var(--accent-cmd); }
+    .api-status-text.error { color: var(--accent-rec); }
+
+    .show-key-btn {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--muted);
+      font-size: 14px;
+      padding: 0 4px;
+      line-height: 1;
+    }
+
+    .show-key-btn:hover { color: var(--text); }
+
+    /* ═══════════════════════════════════════
+       FOOTER
+    ═══════════════════════════════════════ */
+    .footer {
+      height: 44px;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .footer-hotkey {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .footer-spacer { flex: 1; }
+
+    /* ── TOAST NOTIFICATIONS ── */
+    #toast-container {
+      position: fixed;
+      bottom: 60px;
+      right: 16px;
+      z-index: 999;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: var(--text);
+      color: var(--bg);
+      padding: 9px 14px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(8px);
+      transition: all 0.2s;
+      pointer-events: none;
+      max-width: 240px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .toast.success .toast-icon::before { content: '✓'; color: #4ade80; }
+    .toast.error .toast-icon::before { content: '✕'; color: #f87171; }
+    .toast.info .toast-icon::before { content: 'ℹ'; color: #60a5fa; }
+
+    /* ── LOADING SPINNER ── */
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── INLINE FEEDBACK ── */
+    .field-feedback {
+      font-size: 11px;
+      margin-top: 5px;
+      min-height: 16px;
+      transition: color 0.15s;
+    }
+
+    .field-feedback.ok { color: var(--accent-cmd); }
+    .field-feedback.err { color: var(--accent-rec); }
+
+    /* ── DIVIDER ── */
+    .divider {
+      height: 1px;
+      background: var(--border);
+      margin: 14px 0;
+    }
+
+    /* ── USAGE PILL ── */
+    .usage-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--muted);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 99px;
+      padding: 3px 10px;
+    }
+
+    /* ── SECTION HEADING ── */
+    .section-heading {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      margin: 18px 0 10px;
+    }
+
+    .section-heading:first-child { margin-top: 0; }
+
+    /* ── LOADING OVERLAY ── */
+    .loading-overlay {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 120px;
+      height: 100%;
+      gap: 10px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    /* Copy feedback flash */
+    @keyframes copy-flash {
+      0%   { background: rgba(38,122,69,0.15); }
+      100% { background: transparent; }
+    }
+
+    .copied { animation: copy-flash 0.5s ease; }
+    /* ── GRANOLA-INSPIRED PRODUCT SHELL ── */
+    :root {
+      --bg: #f7f7f2;
+      --surface: #ffffff;
+      --sidebar: #eff0e9;
+      --border: #dedfd7;
+      --border2: #cfd1c7;
+      --text: #191a16;
+      --text2: #3f413a;
+      --muted: #74776d;
+      --accent: #798f18;
+      --accent-soft: #edf3cf;
+      --accent-rec: #cf493b;
+      --accent-trs: #798f18;
+      --accent-cmd: #58730f;
+      --radius: 12px;
+      --font-sans: 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+      --font-brand: Georgia, 'Times New Roman', serif;
+      --font-mono: 'Cascadia Code', Consolas, monospace;
+      --shadow-soft: 0 12px 34px rgba(30, 33, 22, 0.08);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #191b18;
+      --surface: #232620;
+      --sidebar: #1f221d;
+      --border: #383d34;
+      --border2: #4c5247;
+      --text: #f3f4ee;
+      --text2: #d4d7cd;
+      --muted: #9da297;
+      --accent: #c7dc49;
+      --accent-soft: #30391f;
+      --accent-cmd: #c7dc49;
+      --shadow-soft: 0 16px 38px rgba(0, 0, 0, 0.28);
+    }
+
+    html, body {
+      background: var(--bg);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.55;
+      user-select: text;
+    }
+    body::before { display: none; }
+    button, input, select { font: inherit; }
+    button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    #app { background: var(--bg); }
+    .header {
+      height: 48px;
+      min-height: 48px;
+      padding: 0 10px 0 18px;
+      background: var(--sidebar);
+      border-bottom-color: var(--border);
+    }
+    .header-dot {
+      width: 8px; height: 8px;
+      background: var(--accent);
+      box-shadow: none;
+    }
+    .header-brand {
+      font-family: var(--font-brand);
+      font-size: 18px;
+      letter-spacing: -0.02em;
+    }
+    .header-status {
+      min-height: 28px;
+      padding: 0 10px;
+      background: transparent;
+      border-color: transparent;
+      color: var(--muted);
+    }
+    .hotkey-badge {
+      min-height: 25px;
+      padding: 2px 8px;
+      border-color: var(--border);
+      background: var(--surface);
+      box-shadow: 0 1px 0 rgba(0,0,0,.04);
+      color: var(--text2);
+    }
+    .btn-minimize, .btn-close, .gate-topbar-btn {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .body-row { min-height: 0; }
+    .sidebar {
+      width: 220px;
+      min-width: 220px;
+      position: relative;
+      padding: 18px 12px 90px;
+      background: var(--sidebar);
+      border-right: 1px solid var(--border);
+    }
+    .sidebar-search {
+      position: relative;
+      margin: 0 0 20px;
+    }
+    .sidebar-search input {
+      width: 100%; height: 34px;
+      padding: 0 12px;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: rgba(255,255,255,.58);
+      color: var(--text);
+    }
+    html[data-theme="dark"] .sidebar-search input { background: rgba(255,255,255,.05); }
+    .sidebar-search input:focus { background: var(--surface); border-color: var(--border2); }
+    .sidebar-search-mark {
+      position: absolute; left: 11px; top: 8px;
+      width: 14px; height: 14px; color: var(--muted); pointer-events: none;
+    }
+    .nav-section-label {
+      margin: 16px 10px 7px;
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .09em;
+      color: var(--muted);
+    }
+    .nav-item {
+      width: 100%;
+      min-height: 38px;
+      margin: 2px 0;
+      padding: 0 10px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--text2);
+      text-align: left;
+      cursor: pointer;
+    }
+    .nav-item:hover { background: rgba(255,255,255,.56); color: var(--text); }
+    .nav-item.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(24,26,19,.06);
+    }
+    .nav-icon { width: 17px; height: 17px; }
+    .nav-badge { margin-left: auto; background: var(--accent-soft); color: var(--accent-cmd); }
+    .sidebar-workspace {
+      position: absolute;
+      left: 12px; right: 12px; bottom: 18px;
+      padding: 11px 10px;
+      border-top: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 11px;
+    }
+    .sidebar-workspace strong { display: block; color: var(--text2); font-size: 12px; font-weight: 600; }
+
+    .content { background: var(--bg); }
+    .page {
+      padding: 34px clamp(30px, 6vw, 76px) 112px;
+      overflow-y: auto;
+    }
+    .page > * { width: 100%; max-width: 780px; margin-left: auto; margin-right: auto; }
+    .page-title {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 6px;
+      font-family: var(--font-brand);
+      font-size: 34px;
+      font-weight: 400;
+      letter-spacing: -.035em;
+      line-height: 1.2;
+      color: var(--text);
+    }
+    .page-lede {
+      margin-bottom: 28px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .label-pill {
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0;
+      color: var(--muted);
+      background: transparent;
+      border: 0;
+      padding: 0;
+    }
+    .capture-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 30px;
+      padding: 15px 16px;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: var(--surface);
+      box-shadow: 0 3px 12px rgba(30,33,22,.035);
+    }
+    .capture-indicator {
+      width: 11px; height: 11px; border-radius: 50%;
+      background: var(--accent-rec);
+      box-shadow: 0 0 0 5px rgba(207,73,59,.10);
+    }
+    .capture-card.recording { border-color: rgba(207,73,59,.45); background: rgba(207,73,59,.035); }
+    .capture-card.recording .capture-indicator { animation: pulse-rec 1s ease-in-out infinite; }
+    .capture-copy { min-width: 0; flex: 1; }
+    .capture-title { color: var(--text); font-weight: 600; font-size: 13px; }
+    .capture-desc { color: var(--muted); font-size: 12px; }
+    .capture-card .hotkey-badge { flex: 0 0 auto; }
+
+    .date-group { margin: 0 0 28px; }
+    .date-label {
+      margin: 0 0 7px;
+      padding: 0 3px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: .075em;
+    }
+    .transcript-item {
+      min-height: 78px;
+      margin: 0;
+      padding: 15px 12px;
+      background: transparent;
+      border: 0;
+      border-top: 1px solid var(--border);
+      border-radius: 0;
+      transition: background .15s ease;
+    }
+    .transcript-item:last-child { border-bottom: 1px solid var(--border); }
+    .transcript-item:hover { background: var(--surface); }
+    .transcript-text {
+      color: var(--text);
+      font-family: var(--font-brand);
+      font-size: 16px;
+      line-height: 1.5;
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+    }
+    .transcript-meta { margin-top: 6px; color: var(--muted); }
+    .transcript-actions { opacity: 0; transition: opacity .15s; }
+    .transcript-item:hover .transcript-actions, .transcript-actions:focus-within { opacity: 1; }
+    .btn-icon {
+      width: auto; min-width: 34px; height: 30px;
+      padding: 0 9px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text2);
+      font-size: 11px;
+    }
+    .empty-state {
+      align-items: flex-start;
+      min-height: 240px;
+      padding: 54px 8px;
+      border-top: 1px solid var(--border);
+      text-align: left;
+    }
+    .empty-icon { display: none; }
+    .empty-title { font-family: var(--font-brand); font-size: 22px; font-weight: 400; color: var(--text); }
+    .empty-desc { max-width: 430px; margin-top: 6px; color: var(--muted); }
+
+    .card {
+      margin: 18px auto 22px;
+      padding: 22px;
+      border-color: var(--border);
+      border-radius: 13px;
+      background: var(--surface);
+      box-shadow: none;
+    }
+    .card-title {
+      margin-bottom: 17px;
+      font-family: var(--font-brand);
+      font-size: 21px;
+      font-weight: 400;
+      letter-spacing: -.02em;
+    }
+    .setting-row { min-height: 58px; border-color: var(--border); }
+    .setting-label { color: var(--text); font-weight: 600; }
+    .setting-desc, .api-service-desc { color: var(--muted); }
+    input, select {
+      min-height: 38px;
+      border-color: var(--border2);
+      border-radius: 9px;
+      background-color: var(--bg);
+      color: var(--text);
+    }
+    .btn { min-height: 38px; border-radius: 9px; }
+    .btn-primary { background: var(--text); border-color: var(--text); color: var(--surface); }
+    .btn-primary:hover { background: var(--text2); border-color: var(--text2); }
+    .show-key-btn { width: auto; min-width: 62px; padding: 0 9px; }
+    .api-service-badge.groq { background: var(--accent-soft); color: var(--accent-cmd); border-color: transparent; }
+    .theme-card {
+      appearance: none;
+      color: var(--text);
+      text-align: left;
+      background: var(--bg);
+      border-color: var(--border);
+    }
+    .theme-card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+
+    .footer {
+      position: fixed;
+      z-index: 20;
+      left: 244px;
+      right: 24px;
+      bottom: 18px;
+      height: 54px;
+      padding: 0 15px;
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      background: rgba(255,255,255,.92);
+      box-shadow: var(--shadow-soft);
+      backdrop-filter: blur(18px);
+    }
+    html[data-theme="dark"] .footer { background: rgba(35,38,32,.92); }
+    .footer-status-copy { display: flex; flex-direction: column; line-height: 1.3; }
+    .footer-status-copy strong { font-size: 12px; color: var(--text); }
+    .footer-status-copy span { font-size: 11px; color: var(--muted); }
+
+    .gate-topbar { height: 48px; min-height: 48px; background: var(--sidebar); border-color: var(--border); }
+    .gate-topbar-dot { width: 8px; height: 8px; background: var(--accent); box-shadow: none; }
+    .gate-topbar-brand { font-family: var(--font-brand); font-size: 18px; }
+    .gate-card { max-width: 430px; padding: 32px; border-color: var(--border); background: var(--surface); box-shadow: var(--shadow-soft); }
+    .gate-title { font-family: var(--font-brand); font-size: 29px; font-weight: 400; letter-spacing: -.03em; }
+    .gate-desc { color: var(--muted); }
+    .gate-btn { background: var(--text); border-color: var(--text); color: var(--surface); }
+
+    @media (max-width: 680px) {
+      .sidebar { width: 72px; min-width: 72px; padding-left: 10px; padding-right: 10px; }
+      .sidebar-search, .nav-section-label, .nav-item:not(.active) span:not(.nav-badge), .sidebar-workspace { display: none; }
+      .nav-item { justify-content: center; padding: 0; font-size: 0; }
+      .nav-item .nav-icon { margin: 0; }
+      .nav-badge { position: absolute; transform: translate(12px,-11px); font-size: 9px; }
+      .page { padding: 28px 22px 106px; }
+      .footer { left: 92px; right: 18px; }
+      .header-status { display: none; }
+    }
+  </style>
+</head>
+<body>
+<!-- Resize handles frameless -->
+<div class="rh rh-nw" data-edge="nw"></div>
+<div class="rh rh-n"  data-edge="n"></div>
+<div class="rh rh-ne" data-edge="ne"></div>
+<div class="rh rh-e"  data-edge="e"></div>
+<div class="rh rh-se" data-edge="se"></div>
+<div class="rh rh-s"  data-edge="s"></div>
+<div class="rh rh-sw" data-edge="sw"></div>
+<div class="rh rh-w"  data-edge="w"></div>
+
+<div id="app">
+
+  <!-- ═══ HEADER ═══ -->
+  <header class="header">
+    <div class="header-dot" id="header-dot"></div>
+    <span class="header-brand">CapyVoice</span>
+    <div class="header-spacer"></div>
+    <div class="header-status" id="header-status">
+      <span class="status-dot" id="status-dot"></span>
+      <span id="status-text">Pronto</span>
+    </div>
+    <span class="hotkey-badge" id="hotkey-display">F9</span>
+    <button class="btn-minimize" id="btn-minimize" title="Minimizar">—</button>
+    <button class="btn-close" id="btn-close" title="Minimizar para bandeja">×</button>
+  </header>
+
+  <!-- ═══ BODY ═══ -->
+  <div class="body-row">
+
+    <!-- ─── SIDEBAR ─── -->
+    <nav class="sidebar" id="sidebar">
+      <div class="sidebar-search">
+        <input id="history-search" type="search" placeholder="Buscar transcrições" aria-label="Buscar transcrições" />
+      </div>
+      <div class="nav-section-label">Principal</div>
+
+      <button type="button" class="nav-item active" data-page="transcriptions">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M2 4h12M2 8h8M2 12h6"/>
+        </svg>
+        Transcrições
+        <span class="nav-badge" id="history-count" style="display:none">0</span>
+      </button>
+
+      <button type="button" class="nav-item" data-page="meetings">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M9 3H3v10h10V7"/>
+          <path d="M10 2h4v4"/>
+          <path d="M13 3l-5 5"/>
+        </svg>
+        Reuniões
+        <span class="nav-badge" id="meetings-count" style="display:none">0</span>
+      </button>
+
+      <div class="nav-section-label">Configurações</div>
+
+      <button type="button" class="nav-item" data-page="api">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M6 2l1.5 1.5-3 3L3 5"/>
+          <path d="M10 14l-1.5-1.5 3-3 1.5 1.5"/>
+          <path d="M4.5 10.5l7-7"/>
+        </svg>
+        API
+      </button>
+
+      <button type="button" class="nav-item" data-page="settings">
+        <svg class="nav-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+          <circle cx="8" cy="8" r="2"/>
+          <path d="M8 2v1M8 13v1M2 8h1M13 8h1M3.8 3.8l.7.7M11.5 11.5l.7.7M3.8 12.2l.7-.7M11.5 4.5l.7-.7"/>
+        </svg>
+        Configurações
+      </button>
+
+      <div class="sidebar-workspace">
+        <strong>CapyVoice local</strong>
+        Seus dados ficam neste computador
+      </div>
+
+    </nav>
+
+    <!-- ─── CONTENT ─── -->
+    <main class="content">
+
+      <!-- ══ PAGE: TRANSCRIPTIONS ══ -->
+      <section class="page active" id="page-transcriptions">
+        <div class="page-title">
+          Transcrições
+          <span class="label-pill" id="transcription-count-label">0 itens</span>
+        </div>
+        <p class="page-lede">Suas ideias faladas, organizadas e prontas para reutilizar.</p>
+        <div class="capture-card" id="capture-card">
+          <span class="capture-indicator" aria-hidden="true"></span>
+          <div class="capture-copy">
+            <div class="capture-title">Capture sem interromper seu fluxo</div>
+            <div class="capture-desc">Use o atalho em qualquer aplicativo para começar ou terminar.</div>
+          </div>
+          <span class="hotkey-badge" id="capture-hotkey-display">Ctrl+Space</span>
+        </div>
+        <div id="transcriptions-body">
+          <div class="loading-overlay">
+            <div class="spinner"></div>
+            <span>Carregando...</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ PAGE: MEETINGS ══ -->
+      <section class="page" id="page-meetings">
+        <div class="page-title">
+          Reuniões
+          <span class="label-pill" id="meetings-count-label">0 itens</span>
+        </div>
+        <p class="page-lede">Transcrições das suas reuniões (Zoom, Meet, Teams), guardadas só neste computador.</p>
+        <div id="meetings-body">
+          <div class="loading-overlay">
+            <div class="spinner"></div>
+            <span>Carregando...</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ PAGE: MEETING DETAIL ══ -->
+      <section class="page" id="page-meeting-detail">
+        <button class="btn btn-ghost" onclick="navigateTo('meetings')" style="height:30px; padding:0 12px; font-size:12px; margin-bottom:14px;">← Reuniões</button>
+        <div class="page-title" id="meeting-detail-title">Reunião</div>
+        <p class="page-lede" id="meeting-detail-date"></p>
+        <div class="card">
+          <div class="transcript-text" id="meeting-detail-text" style="white-space:pre-wrap; line-height:1.75;"></div>
+          <div style="margin-top:16px;">
+            <button class="btn btn-ghost" style="height:30px; padding:0 12px; font-size:12px;" onclick="copyMeetingDetail()">Copiar transcrição</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ══ PAGE: API ══ -->
+      <section class="page" id="page-api">
+        <div class="page-title">Chaves de API</div>
+        <p class="page-lede">Conecte um provedor de nuvem ou continue usando a transcrição local.</p>
+
+        <!-- Groq Card -->
+        <div class="card">
+          <div class="card-title">Groq API</div>
+          <div class="api-service-info">
+            <span class="api-service-badge groq">GROQ</span>
+            <div class="api-service-desc">
+              Transcrição em nuvem via Whisper large-v3. Rápido e preciso.
+              Opcional. Quando configurada, acelera o processamento mantendo o modelo local como alternativa.
+            </div>
+          </div>
+          <div class="input-row">
+            <input type="password" id="groq-key-input" placeholder="gsk_••••••••••••••••••••••••••••••••" autocomplete="off" spellcheck="false" />
+            <button class="show-key-btn" onclick="toggleKeyVisibility('groq-key-input', this)" title="Mostrar chave" aria-label="Mostrar chave">Mostrar</button>
+            <button class="btn btn-primary" id="groq-save-btn" onclick="saveGroqKey()">Salvar</button>
+          </div>
+          <div class="field-feedback" id="groq-feedback"></div>
+          <div class="api-status-row">
+            <div class="api-status-dot" id="groq-status-dot"></div>
+            <span class="api-status-text" id="groq-status-text">Não configurado</span>
+          </div>
+        </div>
+
+      </section>
+
+      <!-- ══ PAGE: SETTINGS ══ -->
+      <section class="page" id="page-settings">
+        <div class="page-title">Configurações</div>
+        <p class="page-lede">Ajuste a aparência e o comportamento da captura.</p>
+
+        <!-- Aparência -->
+        <div class="card">
+          <div class="card-title">Aparência</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Estilo do popup</div>
+              <div class="setting-desc">Como o resultado aparece na tela</div>
+            </div>
+            <select id="setting-popup-style" onchange="setSetting('popup_style', this.value)" style="max-width:140px; flex:0 0 140px;">
+              <option value="full">Completo</option>
+              <option value="mini">Mini</option>
+              <option value="none">Nenhum</option>
+            </select>
+          </div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Tema visual</div>
+              <div class="setting-desc">Aparência geral da interface</div>
+            </div>
+          </div>
+          <div class="theme-grid" id="theme-grid">
+            <button type="button" class="theme-card active" data-theme="light" onclick="setTheme('light')">
+              <div class="theme-preview light"></div>
+              <div class="theme-name">Claro</div>
+            </button>
+            <button type="button" class="theme-card" data-theme="dark" onclick="setTheme('dark')">
+              <div class="theme-preview dark"></div>
+              <div class="theme-name">Escuro</div>
+            </button>
+            <button type="button" class="theme-card" data-theme="auto" onclick="setTheme('auto')">
+              <div class="theme-preview auto"></div>
+              <div class="theme-name">Sistema</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Transcrição -->
+        <div class="card">
+          <div class="card-title">Transcrição</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Atalho de gravação</div>
+              <div class="setting-desc">Tecla para iniciar/parar</div>
+            </div>
+            <select id="setting-hotkey" onchange="setSetting('hotkey', this.value)" style="max-width:140px; flex:0 0 140px;">
+              <option value="Ctrl+Space">Ctrl+Espaço</option>
+              <option value="F9">F9</option>
+              <option value="F10">F10</option>
+              <option value="F11">F11</option>
+              <option value="F12">F12</option>
+              <option value="ctrl+shift+space">Ctrl+Shift+Espaço</option>
+              <option value="ctrl+alt+r">Ctrl+Alt+R</option>
+            </select>
+          </div>
+
+        </div>
+
+        <!-- Modelo de transcrição local -->
+        <div class="card">
+          <div class="card-title">Modelo de transcrição</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Modelo de voz local</div>
+              <div class="setting-desc">Usado para transcrever no seu computador, sem internet</div>
+            </div>
+            <button id="model-settings-btn" class="btn btn-ghost" style="height:32px; padding:0 14px; font-size:12px;" onclick="startModelDownload()">
+              Baixar modelo
+            </button>
+          </div>
+
+          <div class="model-status-line" style="margin-top:2px;">
+            <span id="model-settings-dot" class="model-status-dot"></span>
+            <span id="model-settings-status">Verificando…</span>
+          </div>
+
+          <div id="model-settings-progress" style="margin-top:10px; display:none;">
+            <div class="progress-track"><div id="model-settings-fill" class="progress-fill"></div></div>
+            <div id="model-settings-label" class="progress-label"></div>
+          </div>
+        </div>
+
+        <!-- Inicialização -->
+        <div class="card">
+          <div class="card-title">Inicialização</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Abrir ao ligar o computador</div>
+              <div class="setting-desc">Inicia discretamente na bandeja, pronto para o atalho. Você pode desligar quando quiser.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setting-autostart" onchange="setAutostart(this.checked)">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Transcrição de reuniões -->
+        <div class="card">
+          <div class="card-title">Transcrição de reuniões</div>
+
+          <div class="setting-row">
+            <div>
+              <div class="setting-label">Anotar reuniões automaticamente</div>
+              <div class="setting-desc">Detecta Zoom, Google Meet e Teams e pergunta se quer transcrever. Tudo local, no seu computador — o áudio nunca sai da máquina.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setting-meeting" onchange="onMeetingToggle(this)">
+              <span class="slider"></span>
+            </label>
+          </div>
+
+          <div class="setting-row" id="meeting-mic-row" style="display:none;">
+            <div>
+              <div class="setting-label">Incluir meu microfone</div>
+              <div class="setting-desc">Transcreve também a sua voz, além dos outros participantes.</div>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="setting-meeting-mic" onchange="setMeetingMic(this.checked)">
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ═══ FOOTER ═══ -->
+  <footer class="footer">
+    <div class="footer-hotkey">
+      <div class="footer-status-copy">
+        <strong id="footer-status-title">Pronto para capturar</strong>
+        <span id="footer-status-subtitle">Pressione o atalho em qualquer aplicativo</span>
+      </div>
+      <span class="hotkey-badge" id="footer-hotkey-display">F9</span>
+    </div>
+    <div class="footer-spacer"></div>
+    <button class="btn btn-ghost" style="height:28px; padding:0 10px; font-size:11px;" onclick="clearHistory()">
+      Limpar histórico
+    </button>
+  </footer>
+
+</div>
+
+<!-- ═══ MODEL GATE (onboarding de download do modelo local) ═══ -->
+<div id="model-gate" class="hidden">
+
+  <!-- Topbar: drag + controles de janela -->
+  <div class="gate-topbar">
+    <div class="gate-topbar-dot"></div>
+    <div class="gate-topbar-brand">CapyVoice</div>
+    <button class="gate-topbar-btn" title="Minimizar" onclick="if(window.pywebview) pywebview.api.minimize()">—</button>
+    <button class="gate-topbar-btn" title="Minimizar para bandeja" onclick="callAPI('minimize_to_tray')" style="font-size:12px;">✕</button>
+  </div>
+
+  <div class="gate-body">
+    <div class="gate-card">
+
+      <div>
+        <div class="gate-title">Transcrição 100% no seu computador</div>
+        <div class="gate-desc">
+          O CapyVoice transcreve localmente — seu áudio nunca sai da máquina.
+          Para isso, precisa baixar o modelo de voz <strong>uma única vez</strong>.
+        </div>
+      </div>
+
+      <div class="model-facts">
+        <div class="model-fact">
+          <span class="model-fact-check">✓</span>
+          <span>Download único de <strong id="model-gate-size">~145 MB</strong>. Depois disso, funciona <strong>offline</strong>.</span>
+        </div>
+        <div class="model-fact">
+          <span class="model-fact-check">✓</span>
+          <span>Nenhum dado é enviado para a nuvem — privacidade total do seu áudio.</span>
+        </div>
+      </div>
+
+      <div>
+        <div class="progress-track"><div id="model-gate-fill" class="progress-fill"></div></div>
+        <div id="model-gate-label" class="progress-label">Pronto para baixar.</div>
+      </div>
+
+      <button id="model-gate-btn" class="gate-btn" style="align-self:flex-start;" onclick="startModelDownload()">
+        Baixar modelo agora
+      </button>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- ═══ CONSENTIMENTO — MODO REUNIÃO ═══ -->
+<div id="meeting-consent" class="modal-overlay hidden">
+  <div class="modal-card">
+    <div class="gate-title">Antes de ativar a transcrição de reuniões</div>
+    <div class="gate-desc" style="margin-top:10px;">
+      O CapyVoice detecta reuniões (Zoom, Meet, Teams) e <strong>pergunta</strong> antes de anotar — nada é gravado sem você aceitar.
+    </div>
+    <div class="model-facts" style="margin-top:14px;">
+      <div class="model-fact"><span class="model-fact-check">✓</span><span>Transcrição <strong>100% local</strong> — o áudio nunca sai do seu computador.</span></div>
+      <div class="model-fact"><span class="model-fact-check">✓</span><span>Um indicador fica visível no canto enquanto estiver transcrevendo.</span></div>
+      <div class="model-fact"><span class="model-fact-check">✓</span><span>Você pode parar a qualquer momento e apagar o que foi salvo.</span></div>
+      <div class="model-fact"><span class="model-fact-check">!</span><span>A reunião pode incluir a voz de outras pessoas. <strong>Avisar e obter o consentimento dos participantes é responsabilidade sua</strong>, conforme a LGPD.</span></div>
+    </div>
+    <div style="display:flex; gap:10px; margin-top:18px; justify-content:flex-end;">
+      <button class="btn btn-ghost" onclick="cancelMeetingConsent()">Cancelar</button>
+      <button class="gate-btn" onclick="acceptMeetingConsent()">Entendi, ativar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ TOAST CONTAINER ═══ -->
+<div id="toast-container"></div>
+
+<script>
+/* ═══════════════════════════════════════════════════════════════
+   STATE
+═══════════════════════════════════════════════════════════════ */
+const state = {
+  currentPage: 'transcriptions',
+  config: {},
+  history: [],
+  renderedHistory: [],
+  isRecording: false,
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   PYWEBVIEW BRIDGE
+═══════════════════════════════════════════════════════════════ */
+async function callAPI(method, ...args) {
+  try {
+    if (window.pywebview && window.pywebview.api && window.pywebview.api[method]) {
+      return await window.pywebview.api[method](...args);
+    }
+  } catch (e) {
+    console.warn(`[CapyVoice] API call failed: ${method}`, e);
+  }
+  return null;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   NAVIGATION
+═══════════════════════════════════════════════════════════════ */
+function navigateTo(pageId) {
+  // Update sidebar
+  document.querySelectorAll('.nav-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.page === pageId);
+  });
+
+  // Update pages
+  document.querySelectorAll('.page').forEach(el => {
+    el.classList.toggle('active', el.id === `page-${pageId}`);
+  });
+
+  state.currentPage = pageId;
+
+  // Lazy load
+  if (pageId === 'transcriptions' && state.history.length === 0) loadHistory();
+  if (pageId === 'meetings') loadMeetings();
+  if (pageId === 'api') loadAPIConfig();
+}
+
+document.querySelectorAll('.nav-item').forEach(el => {
+  el.addEventListener('click', () => navigateTo(el.dataset.page));
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   RECORDING STATE (called by Python)
+═══════════════════════════════════════════════════════════════ */
+window.updateRecordingState = function(stateVal) {
+  const statusEl = document.getElementById('header-status');
+  const dotEl = document.getElementById('status-dot');
+  const textEl = document.getElementById('status-text');
+  const footerTitle = document.getElementById('footer-status-title');
+  const footerSubtitle = document.getElementById('footer-status-subtitle');
+  const captureCard = document.getElementById('capture-card');
+
+  if (stateVal === 'recording') {
+    statusEl.className = 'header-status recording';
+    textEl.textContent = 'Gravando';
+    footerTitle.textContent = 'Gravando agora';
+    footerSubtitle.textContent = 'Pressione o atalho para terminar';
+    captureCard.classList.add('recording');
+    state.isRecording = true;
+  } else if (stateVal === 'transcribing') {
+    statusEl.className = 'header-status';
+    dotEl.style.background = 'var(--accent-trs)';
+    textEl.textContent = 'Transcrevendo...';
+    footerTitle.textContent = 'Preparando sua transcrição';
+    footerSubtitle.textContent = 'Isso costuma levar apenas alguns segundos';
+    captureCard.classList.remove('recording');
+    state.isRecording = false;
+  } else {
+    statusEl.className = 'header-status';
+    dotEl.style.background = '';
+    textEl.textContent = 'Pronto';
+    footerTitle.textContent = 'Pronto para capturar';
+    footerSubtitle.textContent = 'Pressione o atalho em qualquer aplicativo';
+    captureCard.classList.remove('recording');
+    state.isRecording = false;
+  }
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   HEADER / FOOTER CONTROLS
+═══════════════════════════════════════════════════════════════ */
+document.getElementById('btn-minimize').addEventListener('click', () => {
+  if (window.pywebview) pywebview.api.minimize();
+});
+document.getElementById('btn-close').addEventListener('click', () => {
+  callAPI('minimize_to_tray');
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   TOAST
+═══════════════════════════════════════════════════════════════ */
+function showToast(message, type = 'info', duration = 2500) {
+  const container = document.getElementById('toast-container');
+  const toast = document.createElement('div');
+  toast.className = `toast ${type}`;
+  const iconSpan = document.createElement('span');
+  iconSpan.className = 'toast-icon';
+  const textSpan = document.createElement('span');
+  textSpan.textContent = message;
+  toast.appendChild(iconSpan);
+  toast.appendChild(textSpan);
+  container.appendChild(toast);
+
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => toast.classList.add('show'));
+  });
+
+  setTimeout(() => {
+    toast.classList.remove('show');
+    setTimeout(() => toast.remove(), 250);
+  }, duration);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   LOAD HISTORY
+═══════════════════════════════════════════════════════════════ */
+async function loadHistory() {
+  const body = document.getElementById('transcriptions-body');
+  body.innerHTML = `<div class="loading-overlay"><div class="spinner"></div><span>Carregando...</span></div>`;
+
+  const data = await callAPI('get_history', 30);
+
+  if (data && Array.isArray(data) && data.length > 0) {
+    state.history = data;
+    renderHistory(data);
+  } else {
+    state.history = [];
+    renderHistoryEmpty();
+  }
+}
+
+function renderHistory(items) {
+  const body = document.getElementById('transcriptions-body');
+  const countLabel = document.getElementById('transcription-count-label');
+  const badge = document.getElementById('history-count');
+  state.renderedHistory = items;
+
+  countLabel.textContent = `${items.length} item${items.length !== 1 ? 's' : ''}`;
+
+  if (items.length > 0) {
+    badge.textContent = items.length;
+    badge.style.display = '';
+  }
+
+  // Group by date
+  const groups = {};
+  items.forEach(item => {
+    const date = formatDateGroup(item.created_at || item.timestamp || '');
+    if (!groups[date]) groups[date] = [];
+    groups[date].push(item);
+  });
+
+  let html = '';
+  for (const [date, groupItems] of Object.entries(groups)) {
+    html += `<div class="date-group">`;
+    html += `<div class="date-label">${escHtml(date)}</div>`;
+    groupItems.forEach(item => {
+      html += renderTranscriptItem(item, state.renderedHistory.indexOf(item));
+    });
+    html += `</div>`;
+  }
+
+  body.innerHTML = html;
+  body.querySelectorAll('.transcript-copy').forEach(button => {
+    button.addEventListener('click', () => {
+      const index = Number(button.dataset.itemIndex);
+      const item = state.renderedHistory[index];
+      if (!item) return;
+      copyText(item.text || item.transcript || '', button.closest('.transcript-item')?.id);
+    });
+  });
+}
+
+function renderTranscriptItem(item, itemIndex) {
+  const text = item.text || item.transcript || '';
+  const dur = item.duration ? formatDuration(item.duration) : '';
+  const time = formatTime(item.created_at || item.timestamp || '');
+  const id = item.id || `item-${itemIndex}`;
+
+  return `
+    <div class="transcript-item" id="ti-${escHtml(String(id))}">
+      <div class="transcript-main">
+        <div class="transcript-text">${escHtml(text)}</div>
+        <div class="transcript-meta">
+          <span class="meta-time">${time}</span>
+          ${dur ? `<span class="meta-dur">${dur}</span>` : ''}
+        </div>
+      </div>
+      <div class="transcript-actions">
+        <button type="button" class="btn-icon transcript-copy" data-item-index="${itemIndex}" title="Copiar transcrição">Copiar</button>
+      </div>
+    </div>`;
+}
+
+function renderHistoryEmpty() {
+  const body = document.getElementById('transcriptions-body');
+  const countLabel = document.getElementById('transcription-count-label');
+  countLabel.textContent = '0 itens';
+  body.innerHTML = `
+    <div class="empty-state">
+      <div class="empty-title">Nenhuma transcrição ainda</div>
+      <div class="empty-desc">Pressione <strong>${escHtml(state.config.hotkey || 'Ctrl+Space')}</strong> para começar. Suas transcrições aparecerão aqui como uma linha do tempo pesquisável.</div>
+    </div>`;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   REUNIÕES (seção própria)
+═══════════════════════════════════════════════════════════════ */
+async function loadMeetings() {
+  const body = document.getElementById('meetings-body');
+  const data = await callAPI('get_meetings', 90);
+  if (data && Array.isArray(data) && data.length > 0) {
+    state.meetings = data;
+    renderMeetings(data);
+  } else {
+    state.meetings = [];
+    renderMeetingsEmpty();
+  }
+}
+
+function renderMeetings(items) {
+  const body = document.getElementById('meetings-body');
+  const countLabel = document.getElementById('meetings-count-label');
+  const badge = document.getElementById('meetings-count');
+  if (!body) return;
+  state.renderedMeetings = items;
+
+  if (countLabel) countLabel.textContent = `${items.length} item${items.length !== 1 ? 's' : ''}`;
+  if (badge) {
+    if (items.length > 0) { badge.textContent = items.length; badge.style.display = ''; }
+    else badge.style.display = 'none';
+  }
+
+  const groups = {};
+  items.forEach(item => {
+    const date = formatDateGroup(item.created_at || item.timestamp || '');
+    if (!groups[date]) groups[date] = [];
+    groups[date].push(item);
+  });
+
+  let html = '';
+  for (const [date, groupItems] of Object.entries(groups)) {
+    html += `<div class="date-group"><div class="date-label">${escHtml(date)}</div>`;
+    groupItems.forEach(item => {
+      html += renderTranscriptItem(item, state.renderedMeetings.indexOf(item));
+    });
+    html += `</div>`;
+  }
+  body.innerHTML = html;
+  body.querySelectorAll('.transcript-copy').forEach(button => {
+    button.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const index = Number(button.dataset.itemIndex);
+      const item = state.renderedMeetings[index];
+      if (!item) return;
+      copyText(item.text || item.transcript || '', button.closest('.transcript-item')?.id);
+    });
+  });
+  // Clique no item abre a tela de detalhe da reunião.
+  body.querySelectorAll('.transcript-item').forEach(el => {
+    const btn = el.querySelector('.transcript-copy');
+    const idx = btn ? Number(btn.dataset.itemIndex) : -1;
+    const m = state.renderedMeetings[idx];
+    if (!m || !m.id) return;
+    const main = el.querySelector('.transcript-main');
+    if (main) {
+      main.style.cursor = 'pointer';
+      main.addEventListener('click', () => openMeeting(m.id));
+    }
+  });
+}
+
+function renderMeetingsEmpty() {
+  const body = document.getElementById('meetings-body');
+  const countLabel = document.getElementById('meetings-count-label');
+  const badge = document.getElementById('meetings-count');
+  if (countLabel) countLabel.textContent = '0 itens';
+  if (badge) badge.style.display = 'none';
+  if (body) body.innerHTML = `
+    <div class="empty-state">
+      <div class="empty-title">Nenhuma reunião ainda</div>
+      <div class="empty-desc">Ative a <strong>Transcrição de reuniões</strong> em Configurações. Quando você entrar numa call e aceitar anotar, a reunião aparece aqui.</div>
+    </div>`;
+}
+
+/* ── Detalhe de uma reunião ── */
+function _showMeetingDetail() {
+  document.querySelectorAll('.page').forEach(el =>
+    el.classList.toggle('active', el.id === 'page-meeting-detail'));
+  // Mantém "Reuniões" destacado na barra lateral.
+  document.querySelectorAll('.nav-item').forEach(el =>
+    el.classList.toggle('active', el.dataset.page === 'meetings'));
+  state.currentPage = 'meeting-detail';
+}
+
+// Chamada pela lista e pelo Python (window.openMeeting) ao processar a reunião.
+window.openMeeting = async function(id) {
+  const m = await callAPI('get_meeting', id);
+  if (!m) { navigateTo('meetings'); return; }
+  state.currentMeeting = m;
+  const dateLabel = formatDateGroup(m.created_at || '');
+  const time = formatTime(m.created_at || '');
+  const dur = m.duration ? ` · ${formatDuration(m.duration)}` : '';
+  document.getElementById('meeting-detail-title').textContent = `Reunião — ${dateLabel}`;
+  document.getElementById('meeting-detail-date').textContent = `${time}${dur}`.trim();
+  document.getElementById('meeting-detail-text').textContent = m.text || '';
+  _showMeetingDetail();
+};
+
+function copyMeetingDetail() {
+  if (state.currentMeeting) copyText(state.currentMeeting.text || '');
+}
+
+function filterHistory(query) {
+  const normalized = String(query || '').trim().toLocaleLowerCase('pt-BR');
+  if (!normalized) {
+    if (state.history.length) renderHistory(state.history);
+    else renderHistoryEmpty();
+    return;
+  }
+  const filtered = state.history.filter(item =>
+    String(item.text || item.transcript || '').toLocaleLowerCase('pt-BR').includes(normalized)
+  );
+  if (filtered.length) {
+    renderHistory(filtered);
+  } else {
+    document.getElementById('transcription-count-label').textContent = '0 resultados';
+    document.getElementById('transcriptions-body').innerHTML = `<div class="empty-state"><div class="empty-title">Nada encontrado</div><div class="empty-desc">Tente uma palavra ou trecho diferente.</div></div>`;
+  }
+}
+
+document.getElementById('history-search').addEventListener('input', event => {
+  if (state.currentPage !== 'transcriptions') navigateTo('transcriptions');
+  filterHistory(event.target.value);
+});
+
+/* ═══════════════════════════════════════════════════════════════
+   LOAD CONFIG
+═══════════════════════════════════════════════════════════════ */
+async function loadConfig() {
+  const cfg = await callAPI('get_config');
+  if (cfg) {
+    state.config = cfg;
+    applyConfigToUI(cfg);
+  }
+}
+
+function applyConfigToUI(cfg) {
+  // Settings page
+  const popupStyle = document.getElementById('setting-popup-style');
+  if (popupStyle && cfg.popup_style) popupStyle.value = cfg.popup_style;
+
+  const hotkeySelect = document.getElementById('setting-hotkey');
+  if (hotkeySelect && cfg.hotkey) hotkeySelect.value = cfg.hotkey;
+
+  // Theme
+  const theme = cfg.theme || 'light';
+  applyTheme(theme);
+  document.querySelectorAll('.theme-card').forEach(card => {
+    card.classList.toggle('active', card.dataset.theme === theme);
+  });
+
+  // Hotkey display
+  const hk = cfg.hotkey || 'Ctrl+Space';
+  const hotkeyDisplay = document.getElementById('hotkey-display');
+  if (hotkeyDisplay) hotkeyDisplay.textContent = hk;
+  const footerHk = document.getElementById('footer-hotkey-display');
+  if (footerHk) footerHk.textContent = hk;
+  const captureHk = document.getElementById('capture-hotkey-display');
+  if (captureHk) captureHk.textContent = hk;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   LOAD API CONFIG
+═══════════════════════════════════════════════════════════════ */
+async function loadAPIConfig() {
+  const groqStatus = await callAPI('get_groq_status');
+  setAPIStatus('groq', groqStatus);
+}
+
+function setAPIStatus(service, status) {
+  const dot = document.getElementById(`${service}-status-dot`);
+  const text = document.getElementById(`${service}-status-text`);
+  if (!dot || !text) return;
+
+  if (status === true || status === 'ok') {
+    dot.className = 'api-status-dot ok';
+    text.className = 'api-status-text ok';
+    text.textContent = 'Configurado e funcionando';
+  } else if (status === 'error') {
+    dot.className = 'api-status-dot error';
+    text.className = 'api-status-text error';
+    text.textContent = 'Chave inválida ou erro';
+  } else {
+    dot.className = 'api-status-dot';
+    text.className = 'api-status-text';
+    text.textContent = 'Não configurado';
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SAVE API KEYS
+═══════════════════════════════════════════════════════════════ */
+async function saveGroqKey() {
+  const input = document.getElementById('groq-key-input');
+  const btn = document.getElementById('groq-save-btn');
+  const feedback = document.getElementById('groq-feedback');
+  const key = input.value.trim();
+
+  if (!key) {
+    feedback.textContent = 'Digite uma chave válida';
+    feedback.className = 'field-feedback err';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<div class="spinner" style="border-color:rgba(255,255,255,0.3);border-top-color:#fff;"></div>';
+  feedback.textContent = '';
+
+  const result = await callAPI('save_groq_key', key);
+
+  btn.disabled = false;
+  btn.textContent = 'Salvar';
+
+  if (result === false) {
+    feedback.textContent = 'Falha ao salvar. Tente novamente.';
+    feedback.className = 'field-feedback err';
+    showToast('Erro ao salvar chave Groq', 'error');
+  } else {
+    feedback.textContent = 'Chave salva com sucesso';
+    feedback.className = 'field-feedback ok';
+    setAPIStatus('groq', 'ok');
+    showToast('Chave Groq salva', 'success');
+    input.value = '';
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SETTINGS
+═══════════════════════════════════════════════════════════════ */
+async function setSetting(key, value) {
+  state.config[key] = value;
+  const result = await callAPI('set_config', key, value);
+
+  if (key === 'hotkey') {
+    const hk = value || 'Ctrl+Space';
+    const hotkeyDisplay = document.getElementById('hotkey-display');
+    if (hotkeyDisplay) hotkeyDisplay.textContent = hk;
+    const footerHk = document.getElementById('footer-hotkey-display');
+    if (footerHk) footerHk.textContent = hk;
+    const captureHk = document.getElementById('capture-hotkey-display');
+    if (captureHk) captureHk.textContent = hk;
+  }
+
+  if (result !== false) {
+    showToast('Configuração salva', 'success', 1500);
+  }
+}
+
+async function setTheme(theme) {
+  document.querySelectorAll('.theme-card').forEach(card => {
+    card.classList.toggle('active', card.dataset.theme === theme);
+  });
+  state.config.theme = theme;
+  applyTheme(theme);
+  await callAPI('set_theme', theme);
+  showToast(`Tema: ${theme === 'light' ? 'Claro' : theme === 'dark' ? 'Escuro' : 'Sistema'}`, 'info', 1500);
+}
+
+function applyTheme(theme) {
+  const resolved = theme === 'auto'
+    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : theme;
+  document.documentElement.dataset.theme = resolved;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CLEAR HISTORY
+═══════════════════════════════════════════════════════════════ */
+async function clearHistory() {
+  const confirmed = await callAPI('confirm_clear_history');
+  if (confirmed === false) return; // Python handles confirmation
+
+  const result = await callAPI('clear_history');
+  if (result !== false) {
+    state.history = [];
+    renderHistoryEmpty();
+    document.getElementById('history-count').style.display = 'none';
+    showToast('Histórico limpo', 'info');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   COPY TEXT
+═══════════════════════════════════════════════════════════════ */
+async function copyText(text, itemId) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch (e) {
+    // Fallback for WebView2
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+
+  showToast('Copiado', 'success', 1500);
+
+  if (itemId) {
+    const el = document.getElementById(itemId);
+    if (el) {
+      el.classList.add('copied');
+      setTimeout(() => el.classList.remove('copied'), 500);
+    }
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TOGGLE KEY VISIBILITY
+═══════════════════════════════════════════════════════════════ */
+function toggleKeyVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  if (!input) return;
+  if (input.type === 'password') {
+    input.type = 'text';
+    btn.textContent = 'Ocultar';
+    btn.title = 'Ocultar chave';
+    btn.setAttribute('aria-label', 'Ocultar chave');
+  } else {
+    input.type = 'password';
+    btn.textContent = 'Mostrar';
+    btn.title = 'Mostrar chave';
+    btn.setAttribute('aria-label', 'Mostrar chave');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   UTILS
+═══════════════════════════════════════════════════════════════ */
+function escHtml(str) {
+  if (typeof str !== 'string') return '';
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatDateGroup(dateStr) {
+  if (!dateStr) return 'Sem data';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return dateStr;
+    const today = new Date();
+    const yesterday = new Date(today);
+    yesterday.setDate(today.getDate() - 1);
+
+    if (d.toDateString() === today.toDateString()) return 'Hoje';
+    if (d.toDateString() === yesterday.toDateString()) return 'Ontem';
+
+    return d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  } catch {
+    return dateStr;
+  }
+}
+
+function formatTime(dateStr) {
+  if (!dateStr) return '';
+  try {
+    const d = new Date(dateStr);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+  } catch {
+    return '';
+  }
+}
+
+function formatDuration(seconds) {
+  if (!seconds && seconds !== 0) return '';
+  const s = Math.round(seconds);
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  const rem = s % 60;
+  return rem > 0 ? `${m}min ${rem}s` : `${m}min`;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MODELO DE TRANSCRIÇÃO LOCAL (onboarding + Configurações)
+═══════════════════════════════════════════════════════════════ */
+let modelDownloading = false;
+
+async function refreshModelStatus() {
+  const st = await callAPI('get_model_status');
+  if (!st) return;                       // preview no navegador (sem pywebview)
+  updateModelSettingsCard(st);
+
+  if (st.installed) {
+    document.getElementById('model-gate').classList.add('hidden');
+  } else {
+    showModelGate(st);
+    // D1: automático com aviso — inicia o download assim que o app abre
+    startModelDownload();
+  }
+}
+
+function showModelGate(st) {
+  const sizeEl = document.getElementById('model-gate-size');
+  if (sizeEl && st && st.approx_mb) sizeEl.textContent = `~${st.approx_mb} MB`;
+  document.getElementById('model-gate').classList.remove('hidden');
+}
+
+function updateModelSettingsCard(st) {
+  const dot    = document.getElementById('model-settings-dot');
+  const status = document.getElementById('model-settings-status');
+  const btn    = document.getElementById('model-settings-btn');
+  if (!dot || !status || !btn) return;
+
+  const label = st.size ? `${st.size}, ~${st.approx_mb} MB` : '';
+  if (st.ready) {
+    dot.className = 'model-status-dot ok';
+    status.textContent = `Modelo instalado (${label})`;
+    btn.textContent = 'Reinstalar modelo';
+  } else if (st.installed) {
+    dot.className = 'model-status-dot';
+    status.textContent = `Instalado (${label}) — carregando…`;
+    btn.textContent = 'Reinstalar modelo';
+  } else {
+    dot.className = 'model-status-dot';
+    status.textContent = 'Não instalado';
+    btn.textContent = 'Baixar modelo';
+  }
+}
+
+async function startModelDownload() {
+  if (modelDownloading) return;
+  modelDownloading = true;
+
+  // Estado inicial de UI (onboarding + card em Configurações)
+  _setGateDownloading();
+  const settingsProgress = document.getElementById('model-settings-progress');
+  if (settingsProgress) settingsProgress.style.display = 'block';
+  const settingsBtn = document.getElementById('model-settings-btn');
+  if (settingsBtn) settingsBtn.disabled = true;
+
+  const res = await callAPI('download_model');
+  if (!res) {                            // sem pywebview
+    modelDownloading = false;
+    return;
+  }
+  if (res.already_installed) {
+    // Já estava no cache; o backend só carrega em memória e emite 'ready'.
+    return;
+  }
+}
+
+function _setGateDownloading() {
+  const btn = document.getElementById('model-gate-btn');
+  const label = document.getElementById('model-gate-label');
+  if (btn) { btn.disabled = true; btn.textContent = 'Baixando…'; }
+  if (label) { label.className = 'progress-label'; label.textContent = 'Iniciando download…'; }
+}
+
+function _setProgress(frac) {
+  const pct = Math.round(Math.max(0, Math.min(frac, 1)) * 100);
+  const gf = document.getElementById('model-gate-fill');
+  const gl = document.getElementById('model-gate-label');
+  const sf = document.getElementById('model-settings-fill');
+  const sl = document.getElementById('model-settings-label');
+  if (gf) gf.style.width = pct + '%';
+  if (sf) sf.style.width = pct + '%';
+  const txt = `Baixando modelo… ${pct}%`;
+  if (gl) { gl.className = 'progress-label'; gl.textContent = txt; }
+  if (sl) { sl.className = 'progress-label'; sl.textContent = txt; }
+}
+
+// Chamada pelo Python durante o download (0.0–1.0)
+window.onModelProgress = function(frac) {
+  _setProgress(typeof frac === 'number' ? frac : 0);
+};
+
+// Chamada pelo Python: needs_download | downloading | installing | ready | error
+window.onModelState = function(stateVal, detail) {
+  const gl = document.getElementById('model-gate-label');
+  const sl = document.getElementById('model-settings-label');
+  const gbtn = document.getElementById('model-gate-btn');
+  const sbtn = document.getElementById('model-settings-btn');
+
+  if (stateVal === 'needs_download') {
+    if (!modelDownloading) startModelDownload();
+
+  } else if (stateVal === 'downloading') {
+    modelDownloading = true;
+    _setGateDownloading();
+
+  } else if (stateVal === 'installing') {
+    _setProgress(1);
+    const msg = 'Instalando modelo…';
+    if (gl) { gl.className = 'progress-label'; gl.textContent = msg; }
+    if (sl) { sl.className = 'progress-label'; sl.textContent = msg; }
+
+  } else if (stateVal === 'ready') {
+    modelDownloading = false;
+    const gate = document.getElementById('model-gate');
+    const wasOnboarding = gate && !gate.classList.contains('hidden');
+    if (gate) gate.classList.add('hidden');
+    if (sbtn) sbtn.disabled = false;
+    // Só avisa quando houve de fato um download/onboarding — não a cada boot.
+    if (wasOnboarding) showToast('Modelo pronto — transcrição local ativada', 'success');
+    refreshModelStatus();
+
+  } else if (stateVal === 'error') {
+    modelDownloading = false;
+    const msg = 'Falha no download. Verifique a internet e tente de novo.';
+    if (gl) { gl.className = 'progress-label err'; gl.textContent = msg; }
+    if (sl) { sl.className = 'progress-label err'; sl.textContent = msg; }
+    if (gbtn) { gbtn.disabled = false; gbtn.textContent = 'Tentar de novo'; }
+    if (sbtn) sbtn.disabled = false;
+  }
+};
+
+/* ═══════════════════════════════════════════════════════════════
+   INICIALIZAÇÃO (auto-start no login)
+═══════════════════════════════════════════════════════════════ */
+async function loadStartupSetting() {
+  const enabled = await callAPI('get_autostart');
+  const toggle = document.getElementById('setting-autostart');
+  if (toggle && typeof enabled === 'boolean') toggle.checked = enabled;
+}
+
+async function setAutostart(enabled) {
+  const result = await callAPI('set_autostart', enabled);
+  if (result !== false) {
+    showToast(
+      enabled ? 'Abrirá junto com o computador' : 'Início automático desativado',
+      'success', 1800,
+    );
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TRANSCRIÇÃO DE REUNIÕES
+═══════════════════════════════════════════════════════════════ */
+let meetingConsentShown = false;
+
+async function loadMeetingSettings() {
+  const cfg = await callAPI('get_meeting_config');
+  if (!cfg) return;
+  meetingConsentShown = !!cfg.consent_shown;
+  const toggle = document.getElementById('setting-meeting');
+  if (toggle) toggle.checked = !!cfg.enabled;
+  const micToggle = document.getElementById('setting-meeting-mic');
+  if (micToggle) micToggle.checked = !!cfg.include_mic;
+  const micRow = document.getElementById('meeting-mic-row');
+  if (micRow) micRow.style.display = cfg.enabled ? 'flex' : 'none';
+}
+
+function _setMeetingEnabledUI(enabled) {
+  const micRow = document.getElementById('meeting-mic-row');
+  if (micRow) micRow.style.display = enabled ? 'flex' : 'none';
+}
+
+async function onMeetingToggle(el) {
+  if (el.checked) {
+    // Na primeira ativação, exige o consentimento antes de ligar.
+    if (!meetingConsentShown) {
+      el.checked = false;                 // só liga depois do "Entendi, ativar"
+      document.getElementById('meeting-consent').classList.remove('hidden');
+      return;
+    }
+    await callAPI('set_meeting_enabled', true);
+    _setMeetingEnabledUI(true);
+    showToast('Modo reunião ativado', 'success', 1800);
+  } else {
+    await callAPI('set_meeting_enabled', false);
+    _setMeetingEnabledUI(false);
+    showToast('Modo reunião desativado', 'success', 1800);
+  }
+}
+
+async function acceptMeetingConsent() {
+  document.getElementById('meeting-consent').classList.add('hidden');
+  await callAPI('set_meeting_consent_shown');
+  meetingConsentShown = true;
+  await callAPI('set_meeting_enabled', true);
+  const toggle = document.getElementById('setting-meeting');
+  if (toggle) toggle.checked = true;
+  _setMeetingEnabledUI(true);
+  showToast('Modo reunião ativado', 'success', 1800);
+}
+
+function cancelMeetingConsent() {
+  document.getElementById('meeting-consent').classList.add('hidden');
+  const toggle = document.getElementById('setting-meeting');
+  if (toggle) toggle.checked = false;
+}
+
+async function setMeetingMic(include) {
+  await callAPI('set_meeting_include_mic', include);
+  showToast(include ? 'Incluindo seu microfone' : 'Só a voz dos participantes', 'success', 1600);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════════ */
+function init() {
+  loadHistory();
+  loadConfig();
+  loadStartupSetting();
+  loadMeetingSettings();
+  refreshModelStatus();
+}
+
+// PyWebView ready event
+window.addEventListener('pywebviewready', () => {
+  init();
+});
+
+// Fallback: if pywebview is already available
+if (typeof window.pywebview !== 'undefined' && window.pywebview.api) {
+  init();
+} else {
+  // Attempt after a short delay in case WebView2 injects later
+  setTimeout(() => {
+    if (typeof window.pywebview !== 'undefined' && window.pywebview.api) {
+      init();
+    } else {
+      // Browser preview: realistic local-only sample data. Production uses PyWebView.
+      state.config = { hotkey: 'Ctrl+Space', theme: 'light', popup_style: 'mini' };
+      applyConfigToUI(state.config);
+      state.history = [
+        {
+          id: 'preview-1',
+          text: 'A prioridade desta semana é simplificar a primeira experiência e deixar o atalho de gravação evidente desde o início.',
+          duration: 42,
+          created_at: new Date().toISOString()
+        },
+        {
+          id: 'preview-2',
+          text: 'Revisar o fluxo de transcrição local, validar o comportamento sem internet e documentar as decisões para a próxima versão.',
+          duration: 68,
+          created_at: new Date(Date.now() - 58 * 60 * 1000).toISOString()
+        },
+        {
+          id: 'preview-3',
+          text: 'A interface deve parecer um espaço de trabalho sereno: menos caixas, mais hierarquia editorial e ações disponíveis no contexto certo.',
+          duration: 31,
+          created_at: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+        }
+      ];
+      renderHistory(state.history);
+    }
+  }, 800);
+}
+
+// Expose refresh function for Python to call
+window.refreshHistory = function() {
+  state.history = [];
+  loadHistory();
+};
+
+window.addTranscription = function(item) {
+  if (!item) return;
+  state.history.unshift(item);
+  if (state.currentPage === 'transcriptions') {
+    loadHistory();
+  } else {
+    const badge = document.getElementById('history-count');
+    badge.textContent = state.history.length;
+    badge.style.display = '';
+  }
+};
+
+// Chamado pelo Python via evaluate_js quando uma nova transcrição é salva
+function onNewTranscription(source) {
+  state.history = [];  // força reload
+  if (state.currentPage === 'transcriptions') loadHistory();
+  // Reuniões são salvas pelo mesmo caminho; atualiza a seção/contador delas.
+  loadMeetings();
+}
+
+/* ── RESIZE FRAMELESS (Win32) ──────────────────────────────────────────
+   Usa handles físicos no DOM (.rh-*) para evitar timing race com async.
+   Geometria é cacheada no mouseenter do handle (antes do mousedown).
+   Python: get_window_rect() + resize_window(w,h,x,y) via SetWindowPos.
+──────────────────────────────────────────────────────────────────── */
+(function initFramelessResize() {
+  const MIN_W = 420, MIN_H = 320;
+
+  let resizing = false, edge = null;
+  let startX = 0, startY = 0;
+  let startW = 0, startH = 0, startWinX = 0, startWinY = 0;
+  let cachedRect = null;
+  let lastCall = 0;
+
+  // Pré-carrega geometria ao entrar no handle (antes do clique)
+  document.querySelectorAll('.rh').forEach(el => {
+    el.addEventListener('mouseenter', async () => {
+      cachedRect = await callAPI('get_window_rect');
+    });
+
+    el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || !cachedRect) return;
+      e.preventDefault();
+      e.stopPropagation();
+
+      edge     = el.dataset.edge;
+      startX   = e.screenX;
+      startY   = e.screenY;
+      startW   = cachedRect.width;
+      startH   = cachedRect.height;
+      startWinX = cachedRect.x;
+      startWinY = cachedRect.y;
+      resizing = true;
+
+      try { el.setPointerCapture(e.pointerId); } catch(_) {}
+    });
+
+    el.addEventListener('pointermove', (e) => {
+      if (!resizing) return;
+      const dx = e.screenX - startX;
+      const dy = e.screenY - startY;
+
+      let nw = startW, nh = startH, nx = startWinX, ny = startWinY;
+
+      if (edge.includes('e')) nw = Math.max(MIN_W, startW + dx);
+      if (edge.includes('w')) { nw = Math.max(MIN_W, startW - dx); nx = startWinX + (startW - nw); }
+      if (edge.includes('s')) nh = Math.max(MIN_H, startH + dy);
+      if (edge.includes('n')) { nh = Math.max(MIN_H, startH - dy); ny = startWinY + (startH - nh); }
+
+      const now = performance.now();
+      if (now - lastCall > 16) {
+        lastCall = now;
+        callAPI('resize_window', Math.round(nw), Math.round(nh), Math.round(nx), Math.round(ny));
+      }
+    });
+
+    el.addEventListener('pointerup', (e) => {
+      resizing = false;
+      edge = null;
+      try { el.releasePointerCapture(e.pointerId); } catch(_) {}
+    });
+  });
+})();
+</script>
+</body>
+</html>

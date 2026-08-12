@@ -1,0 +1,9 @@
+# Dependências de desenvolvimento/teste do CapyVoice
+# Rode: python -m pip install -r requirements-dev.txt
+
+pytest>=8.0
+
+# As libs de runtime necessárias para os testes de lógica (numpy, requests,
+# keyring, Pillow) já estão em requirements.txt. Os módulos de hardware
+# (sounddevice, keyboard, pywebview, pystray, faster-whisper) são substituídos
+# por stubs em tests/_stubs/ — não precisam estar instalados para testar.

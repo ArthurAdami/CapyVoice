@@ -1,0 +1,68 @@
+name: Release — Produção (Windows)
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  release-windows:
+    name: Release .exe (Windows)
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt pyinstaller
+
+      - name: Build executable
+        run: |
+          pyinstaller `
+            --onefile `
+            --noconsole `
+            --icon=icon.ico `
+            --name=CapyVoice `
+            --add-data "ui;ui" `
+            main.py
+
+      - name: Get version
+        id: version
+        run: |
+          $ver = python -c "import config; print(config.APP_VERSION)"
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+
+      - name: Build installer (Inno Setup)
+        run: |
+          choco install innosetup --no-progress -y
+          iscc /DMyAppVersion=${{ steps.version.outputs.version }} installer\CapyVoice.iss
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          token: ${{ github.token }}
+          tag_name: v${{ steps.version.outputs.version }}-win
+          name: CapyVoice Windows v${{ steps.version.outputs.version }}
+          draft: false
+          prerelease: false
+          files: |
+            dist/CapyVoiceSetup.exe
+            dist/CapyVoice.exe
+          body: |
+            ## CapyVoice Windows v${{ steps.version.outputs.version }}
+
+            **Recomendado:** baixe o `CapyVoiceSetup.exe` — instala o CapyVoice e o abre automaticamente ao final.
+            Na primeira vez, o app baixa o modelo de voz (~145 MB, uma única vez) e depois funciona offline.
+
+            Prefere não instalar? O `CapyVoice.exe` continua disponível como versão portátil.
+
+            > ⚠️ Se o Windows SmartScreen aparecer: clique em **Mais informações → Executar mesmo assim**.

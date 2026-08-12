@@ -1,0 +1,44 @@
+# CapyVoice Windows (produção) — dependências pinadas para segurança
+
+# Transcrição Whisper local (CTranslate2)
+faster-whisper==1.1.1
+
+# Captura de áudio do microfone
+sounddevice==0.5.1
+
+# Operações com arrays de áudio
+numpy==1.26.4
+
+# Hotkeys globais + digitação Unicode (VK_PACKET)
+keyboard==0.13.5
+
+# Ícone na bandeja do sistema
+pystray==0.19.5
+
+# Geração do ícone do tray
+Pillow==10.4.0
+
+# Interface HTML/CSS via PyWebView
+pywebview==5.3.2
+
+# Groq SDK — transcrição via API
+groq==0.11.0
+
+# Carregamento opcional de credenciais locais a partir de .env (não versionado)
+python-dotenv==1.0.1
+
+# Chamadas HTTP às APIs opcionais de transcrição e melhoria de texto
+requests==2.32.3
+
+# Detecção de chamadas ativas (Zoom, Teams, etc.)
+psutil==6.0.0
+
+# Captura de áudio do sistema (loopback WASAPI) — modo reunião (Windows-only)
+pyaudiowpatch==0.2.12.7; sys_platform == "win32"
+
+# Armazenamento seguro de credenciais no Windows Credential Manager
+keyring==25.4.1
+
+# Diarização — instalar separadamente se necessário:
+# pip install pyannote.audio
+# pyannote.audio>=3.1.0
